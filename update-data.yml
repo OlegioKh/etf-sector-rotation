@@ -1,0 +1,33 @@
+name: Оновлення даних
+
+on:
+  schedule:
+    - cron: "17 6 * * 6"   # щосуботи о 06:17 UTC (08:17 / 09:17 за Києвом)
+  workflow_dispatch:        # кнопка «Run workflow» для ручного запуску
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Встановити залежності
+        run: pip install -r requirements.txt
+
+      - name: Оновити дані
+        run: python update_data.py
+
+      - name: Зберегти зміни
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/data.json
+          git diff --staged --quiet || git commit -m "Оновлення даних $(date -u +%Y-%m-%d)"
+          git push
