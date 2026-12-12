@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Куди йдуть гроші — ротація секторів</title>
+<meta name="description" content="Sector rotation dashboard: weekly performance of 28 sector ETFs and 10-year seasonality, auto-updated every week. Тижнева динаміка 28 секторних ETF і сезонність за 10 років.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ffffff;--panel:#f4f6f9;--ink:#0f1b2d;--mut:#5b6b80;--line:#e3e8ef;--ok:#16a34a;--bad:#dc2626;--acc:#1d4ed8}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1520;--panel:#152131;--ink:#e7edf5;--mut:#9aabc0;--line:#24344a;--ok:#22c55e;--bad:#f05252;--acc:#7aa2ff}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:28px max(4vw,16px) 48px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+header h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 8px;font-weight:700;letter-spacing:-.01em}
+.sub{color:var(--mut);margin:0 0 20px}
+.lang{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px;flex:none}
+.lang button{font:inherit;font-weight:600;font-size:14px;border:0;background:transparent;color:var(--mut);padding:8px 16px;min-height:40px;min-width:56px;border-radius:999px;cursor:pointer;transition:background .2s,color .2s}
+.lang button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.lang button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.lead{max-width:75ch;margin:0 0 24px;font-size:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin-bottom:28px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h2{font-size:14px;font-weight:600;margin:0 0 10px}
+.card ol{list-style:none;margin:0;padding:0}
+.card li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-variant-numeric:tabular-nums}
+.card li span{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card li b.up{color:var(--ok)}.card li b.dn{color:var(--bad)}
+h2.sec{font-size:22px;margin:36px 0 6px}
+.legend{font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 10px}
+.legend i{display:inline-block;width:18px;height:12px;border-radius:2px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+table{border-collapse:separate;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+thead th{position:sticky;top:0;background:var(--bg);font-weight:600;vertical-align:bottom;z-index:1}
+th small{display:block;font-weight:400;color:var(--mut)}
+.r{text-align:right}
+.stk{position:sticky;left:0;background:var(--bg);z-index:2;font-weight:600}
+thead .stk{z-index:3}
+.nm{color:var(--mut)}
+.px{font-weight:600;border-right:1px solid var(--line)}
+tr.grp td{background:var(--panel);color:var(--mut);font-weight:600}
+tr.spy td{font-weight:600}
+.ft{table-layout:fixed;width:3224px}
+.ft col.c0{width:150px}.ft col.cw{width:58px}
+.bar{display:flex;gap:10px;align-items:center;margin:12px 0}
+select{font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px}
+.note{font-size:13px;color:var(--mut);margin-top:10px;max-width:90ch}
+footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top">
+<header>
+<h1 data-i18n="title">Куди йдуть гроші: ротація секторів</h1>
+<p class="sub"><span data-i18n="subtitle">Тижнева динаміка 28 секторних ETF і сезонність за 10 років</span> · <span data-i18n="updated">дані оновлено</span> <span id="updated">…</span></p>
+</header>
+<div class="lang" role="group" aria-label="Language / Мова">
+<button type="button" data-lang="uk" aria-pressed="true">UA</button>
+<button type="button" data-lang="en" aria-pressed="false">EN</button>
+</div>
+</div>
+
+<p class="lead" id="lead">…</p>
+
+<div class="cards">
+<div class="card"><h2 data-i18n="topW">Лідери останнього тижня, %</h2><ol id="topW"></ol></div>
+<div class="card"><h2 data-i18n="botW">Аутсайдери останнього тижня, %</h2><ol id="botW"></ol></div>
+<div class="card"><h2 data-i18n="top4">Лідери за 4 тижні, %</h2><ol id="top4"></ol></div>
+<div class="card"><h2 data-i18n="bot4">Аутсайдери за 4 тижні, %</h2><ol id="bot4"></ol></div>
+</div>
+
+<h2 class="sec"><span data-i18n="weeklyH">Тижнева зміна ціни</span>, <span id="year"></span></h2>
+<div class="legend"><i style="background:color-mix(in srgb,var(--bad) 60%,transparent)"></i><span data-i18n="down">падіння</span> <i style="background:color-mix(in srgb,var(--ok) 60%,transparent)"></i><span data-i18n="legend">зростання · насиченість = сила руху · найновіший тиждень зліва</span></div>
+<div class="scroll"><table id="weekly"></table></div>
+
+<h2 class="sec" data-i18n="seasonH">Сезонність: тиждень до тижня з 2016 року</h2>
+<p class="note" style="margin-top:0" data-i18n="seasonNote">Рядок «Середнє» — середня зміна тижня за всі роки. «Частка зростань» — у скількох відсотках років цей тиждень закрився в плюсі: 70% і більше може вказувати на сезонність, близько 50% — це шум.</p>
+<div class="bar"><label for="pick"><b>ETF</b></label><select id="pick"></select></div>
+<div class="scroll"><table class="ft" id="stats"></table></div>
+<div class="scroll" style="margin-top:10px"><table class="ft" id="season"></table></div>
+<p class="note" data-i18n="isoNote">Тижні за календарем ISO (з понеділка), підписи місяців приблизні. Деякі фонди молодші за 10 років (XLC — з 2018, IBIT — з 2024).</p>
+
+<footer data-i18n="footer">Дані: Yahoo Finance, тижневі ціни закриття з урахуванням дивідендів. Оновлюються автоматично щотижня через GitHub Actions і Python-скрипт. Не є інвестиційною порадою.</footer>
+</div>
+
+<script>
+{
+const T = {
+  uk: {
+    pageTitle: 'Куди йдуть гроші — ротація секторів',
+    title: 'Куди йдуть гроші: ротація секторів',
+    subtitle: 'Тижнева динаміка 28 секторних ETF і сезонність за 10 років',
+    updated: 'дані оновлено',
+    topW: 'Лідери останнього тижня, %', botW: 'Аутсайдери останнього тижня, %',
+    top4: 'Лідери за 4 тижні, %', bot4: 'Аутсайдери за 4 тижні, %',
+    weeklyH: 'Тижнева зміна ціни', year: (y) => y + ' рік',
+    down: 'падіння', legend: 'зростання · насиченість = сила руху · найновіший тиждень зліва',
+    seasonH: 'Сезонність: тиждень до тижня з 2016 року',
+    seasonNote: 'Рядок «Середнє» — середня зміна тижня за всі роки. «Частка зростань» — у скількох відсотках років цей тиждень закрився в плюсі: 70% і більше може вказувати на сезонність, близько 50% — це шум.',
+    isoNote: 'Тижні за календарем ISO (з понеділка), підписи місяців приблизні. Деякі фонди молодші за 10 років (XLC — з 2018, IBIT — з 2024).',
+    footer: 'Дані: Yahoo Finance, тижневі ціни закриття з урахуванням дивідендів. Оновлюються автоматично щотижня через GitHub Actions і Python-скрипт. Не є інвестиційною порадою.',
+    colEtf: 'ETF', colSector: 'Сектор', colPrice: 'Ціна, $', colMetric: 'Показник', colYear: 'Рік',
+    avg: 'Середнє, %', up: 'Частка зростань, %', w: 'Т',
+    months: {1:'січ',5:'лют',9:'бер',14:'квіт',18:'трав',22:'черв',27:'лип',31:'серп',36:'вер',40:'жовт',44:'лист',49:'груд'},
+    lead: (x) => `Останній тиждень (Т${x.week}) S&P 500 закрив із результатом ${x.spy}%. Найкраще — ${x.best}, найгірше — ${x.worst}. За 4 тижні лідирує ${x.b4}, відстає ${x.w4}.`,
+    loadErr: 'Не вдалося завантажити дані (data/data.json).',
+    locale: 'uk-UA', pickLabel: 'Оберіть ETF'
+  },
+  en: {
+    pageTitle: 'Where the money goes — sector rotation',
+    title: 'Where the money goes: sector rotation',
+    subtitle: 'Weekly performance of 28 sector ETFs and 10-year seasonality',
+    updated: 'data updated',
+    topW: 'Last week’s leaders, %', botW: 'Last week’s laggards, %',
+    top4: '4-week leaders, %', bot4: '4-week laggards, %',
+    weeklyH: 'Weekly price change', year: (y) => String(y),
+    down: 'decline', legend: 'gain · color intensity = size of the move · latest week on the left',
+    seasonH: 'Seasonality: week by week since 2016',
+    seasonNote: '“Average” is the mean change of that week across all years. “Share of up weeks” is the percentage of years in which that week closed higher: 70% or more may point to seasonality, around 50% is noise.',
+    isoNote: 'ISO calendar weeks (starting Monday); month labels are approximate. Some funds are younger than 10 years (XLC since 2018, IBIT since 2024).',
+    footer: 'Data: Yahoo Finance, weekly closing prices adjusted for dividends. Updated automatically every week with GitHub Actions and a Python script. Not investment advice.',
+    colEtf: 'ETF', colSector: 'Sector', colPrice: 'Price, $', colMetric: 'Metric', colYear: 'Year',
+    avg: 'Average, %', up: 'Share of up weeks, %', w: 'W',
+    months: {1:'Jan',5:'Feb',9:'Mar',14:'Apr',18:'May',22:'Jun',27:'Jul',31:'Aug',36:'Sep',40:'Oct',44:'Nov',49:'Dec'},
+    lead: (x) => `Last week (W${x.week}) the S&P 500 finished at ${x.spy}%. The best performer was ${x.best}, the worst was ${x.worst}. Over 4 weeks, ${x.b4} leads and ${x.w4} lags.`,
+    loadErr: 'Could not load data (data/data.json).',
+    locale: 'en-US', pickLabel: 'Choose an ETF'
+  }
+};
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const heat = (v, sc) => (v == null || isNaN(v) || v === 0) ? '' :
+  `color-mix(in srgb, var(${v > 0 ? '--ok' : '--bad'}) ${(Math.min(Math.abs(v) / sc, 1) * 62).toFixed(0)}%, transparent)`;
+const mondayOfIsoWeek = (year, w) => { const j = new Date(Date.UTC(year, 0, 4)); return new Date(j.getTime() + ((w - 1) * 7 - (j.getUTCDay() + 6) % 7) * 864e5); };
+const ddmm = (d, lang) => lang === 'en'
+  ? String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + String(d.getUTCDate()).padStart(2, '0')
+  : String(d.getUTCDate()).padStart(2, '0') + '.' + String(d.getUTCMonth() + 1).padStart(2, '0');
+
+let DATA = null, LANG = 'uk', PICK = 'SPY';
+let fmt, fmtP;
+const nm = (e) => LANG === 'en' ? e.name_en : e.name;
+const gr = (e) => LANG === 'en' ? e.group_en : e.group;
+
+function list(id, rows, key, dir) {
+  const ol = $(id); ol.replaceChildren();
+  rows.filter((r) => r.ticker !== 'SPY' && r[key] != null).sort((a, b) => dir * (b[key] - a[key])).slice(0, 5).forEach((r) => {
+    const li = el('li'); li.append(el('span', '', r.ticker + ' · ' + nm(r)), el('b', r[key] >= 0 ? 'up' : 'dn', fmt.format(r[key]))); ol.append(li);
+  });
+}
+
+function renderTop(t, rows, lastWeek) {
+  list('topW', rows, 'lastW', 1); list('botW', rows, 'lastW', -1);
+  list('top4', rows, 'last4', 1); list('bot4', rows, 'last4', -1);
+  const by = (k, d) => [...rows].sort((a, b) => d * (b[k] - a[k]))[0];
+  const best = by('lastW', 1), worst = by('lastW', -1), b4 = by('last4', 1), w4 = by('last4', -1);
+  const spy = rows.find((r) => r.ticker === 'SPY');
+  const lbl = (r, k) => `${nm(r)} (${r.ticker}, ${fmt.format(r[k])}%)`;
+  $('lead').textContent = t.lead({week: lastWeek, spy: fmt.format(spy.lastW), best: lbl(best, 'lastW'), worst: lbl(worst, 'lastW'), b4: lbl(b4, 'last4'), w4: lbl(w4, 'last4')});
+}
+
+function renderWeekly(t, d, lastWeek) {
+  const tbl = $('weekly'); tbl.replaceChildren(); tbl.setAttribute('aria-label', t.weeklyH);
+  const weeks = []; for (let w = lastWeek; w >= 1; w--) weeks.push(w);
+  const h = tbl.createTHead().insertRow();
+  h.append(el('th', 'stk', t.colEtf), el('th', 'nm', t.colSector));
+  const pth = el('th', 'r px', t.colPrice); pth.append(el('small', '', ddmm(new Date(d.etfs[0].last_date + 'T00:00:00Z'), LANG))); h.append(pth);
+  weeks.forEach((w) => { const th = el('th', 'r', t.w + w); th.append(el('small', '', ddmm(mondayOfIsoWeek(d.current_year, w), LANG))); h.append(th); });
+  const tb = tbl.createTBody(); let g = null;
+  d.etfs.forEach((e) => {
+    if (gr(e) !== g) { g = gr(e); const tr = tb.insertRow(); tr.className = 'grp'; tr.insertCell().textContent = g; tr.insertCell().colSpan = weeks.length + 2; }
+    const tr = tb.insertRow(); if (e.ticker === 'SPY') tr.className = 'spy';
+    tr.append(el('td', 'stk', e.ticker), el('td', 'nm', nm(e)), el('td', 'r px', e.price == null ? '—' : fmtP.format(e.price)));
+    weeks.forEach((w) => { const v = e.weeks['W' + w]; const td = el('td', 'r', v == null ? '' : fmt.format(v)); td.style.background = heat(v, 5); tr.append(td); });
+  });
+}
+
+function weekHead(t, tbl, first) {
+  const cg = el('colgroup'); cg.append(el('col', 'c0')); for (let w = 1; w <= 53; w++) cg.append(el('col', 'cw')); tbl.append(cg);
+  const tr = tbl.createTHead().insertRow(); tr.append(el('th', 'stk', first));
+  for (let w = 1; w <= 53; w++) { const th = el('th', 'r', t.w + w); th.append(el('small', '', t.months[w] || ' ')); tr.append(th); }
+}
+
+function renderSeason(t) {
+  const S = DATA.season[PICK] || {};
+  const years = Object.keys(S).sort((a, b) => b - a);
+  const st = $('stats'); st.replaceChildren(); weekHead(t, st, t.colMetric); st.setAttribute('aria-label', t.avg + ' / ' + t.up);
+  const avg = el('tr'), up = el('tr');
+  avg.append(el('td', 'stk', t.avg)); up.append(el('td', 'stk', t.up));
+  for (let w = 1; w <= 53; w++) {
+    const v = years.map((y) => S[y]['W' + w]).filter((x) => x != null);
+    const a = v.length ? v.reduce((s, x) => s + x, 0) / v.length : null;
+    const p = v.length ? Math.round(v.filter((x) => x > 0).length / v.length * 100) : null;
+    const ta = el('td', 'r', a == null ? '' : fmt.format(a)); ta.style.background = heat(a, 2);
+    const tp = el('td', 'r', p == null ? '' : String(p)); tp.style.background = heat(p == null ? null : p - 50, 30);
+    avg.append(ta); up.append(tp);
+  }
+  st.createTBody().append(avg, up);
+  const se = $('season'); se.replaceChildren(); weekHead(t, se, t.colYear); se.setAttribute('aria-label', t.seasonH);
+  const tb = se.createTBody();
+  years.forEach((y) => {
+    const tr = tb.insertRow(); tr.append(el('td', 'stk', y));
+    for (let w = 1; w <= 53; w++) { const v = S[y]['W' + w]; const td = el('td', 'r', v == null ? '' : fmt.format(v)); td.style.background = heat(v, 5); tr.append(td); }
+  });
+}
+
+function render() {
+  const t = T[LANG];
+  document.documentElement.lang = LANG;
+  document.title = t.pageTitle;
+  document.querySelectorAll('[data-i18n]').forEach((n) => { const v = t[n.dataset.i18n]; if (typeof v === 'string') n.textContent = v; });
+  document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === LANG)));
+  fmt = new Intl.NumberFormat(t.locale, {minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero'});
+  fmtP = new Intl.NumberFormat(t.locale, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  if (!DATA) return;
+  const d = DATA;
+  $('updated').textContent = new Date(d.updated).toLocaleDateString(t.locale, {day: 'numeric', month: 'long', year: 'numeric'});
+  $('year').textContent = t.year(d.current_year);
+  const rows = d.etfs.map((e) => { const last = Math.max(...Object.keys(e.weeks).map((k) => +k.slice(1))); return {...e, lastW: e.weeks['W' + last], lastKey: last}; });
+  const lastWeek = Math.max(...rows.map((r) => r.lastKey));
+  renderTop(t, rows, lastWeek);
+  renderWeekly(t, d, lastWeek);
+  const pick = $('pick'); pick.replaceChildren(); pick.setAttribute('aria-label', t.pickLabel);
+  d.etfs.forEach((e) => pick.append(new Option(e.ticker + ' · ' + nm(e), e.ticker)));
+  pick.value = PICK;
+  renderSeason(t);
+}
+
+function setLang(l) {
+  LANG = T[l] ? l : 'uk';
+  try { localStorage.setItem('lang', LANG); } catch (e) {}
+  const u = new URL(location.href); u.searchParams.set('lang', LANG); history.replaceState(null, '', u);
+  render();
+}
+
+const q = new URLSearchParams(location.search).get('lang');
+let saved = null; try { saved = localStorage.getItem('lang'); } catch (e) {}
+LANG = T[q] ? q : (T[saved] ? saved : ((navigator.language || '').startsWith('uk') ? 'uk' : 'en'));
+
+document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
+$('pick').addEventListener('change', (e) => { PICK = e.target.value; renderSeason(T[LANG]); });
+render();
+
+fetch('data/data.json', {cache: 'no-cache'}).then((r) => r.json()).then((d) => { DATA = d; render(); })
+  .catch(() => { $('lead').textContent = T[LANG].loadErr; });
+}
+</script>
+</body>
+</html>
