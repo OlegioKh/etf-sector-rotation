@@ -42,6 +42,7 @@ thead .stk{z-index:3}
 .nm{color:var(--mut)}
 .px{font-weight:600;border-right:1px solid var(--line)}
 tr.grp td{background:var(--panel);color:var(--mut);font-weight:600}
+tr.grp td:first-child{position:sticky;left:0;z-index:2}
 tr.spy td{font-weight:600}
 .ft{table-layout:fixed;width:3224px}
 .ft col.c0{width:150px}.ft col.cw{width:58px}
@@ -49,6 +50,16 @@ tr.spy td{font-weight:600}
 select{font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px}
 .note{font-size:13px;color:var(--mut);margin-top:10px;max-width:90ch}
 footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+:root{--hnav-bg:var(--bg);--hnav-line:var(--line);--hnav-panel:var(--panel);--hnav-ink:var(--ink)}
+.hnav-hold{position:relative}
+.hnav{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;padding:6px 0;background:var(--hnav-bg)}
+.hnav-b{font:inherit;font-size:14px;line-height:1;min-width:40px;min-height:36px;padding:0 10px;border:1px solid var(--hnav-line);border-radius:8px;background:var(--hnav-panel);color:var(--hnav-ink);cursor:pointer}
+.hnav-b:hover:not(:disabled){border-color:var(--hnav-ink)}
+.hnav-b:disabled{opacity:.35;cursor:default}
+.hnav-b:focus-visible{outline:2px solid var(--hnav-ink);outline-offset:2px}
+.hnav-track{flex:1;overflow-x:auto;overflow-y:hidden;height:18px}
+.hnav-in{height:1px}
+.hnav-track::-webkit-scrollbar{height:10px}.hnav-track::-webkit-scrollbar-track{background:var(--hnav-panel);border-radius:6px}.hnav-track::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--hnav-ink) 35%,transparent);border-radius:6px}.hnav-track::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--hnav-ink) 55%,transparent)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -183,7 +194,7 @@ function renderWeekly(t, d, lastWeek) {
 function weekHead(t, tbl, first) {
   const cg = el('colgroup'); cg.append(el('col', 'c0')); for (let w = 1; w <= 53; w++) cg.append(el('col', 'cw')); tbl.append(cg);
   const tr = tbl.createTHead().insertRow(); tr.append(el('th', 'stk', first));
-  for (let w = 1; w <= 53; w++) { const th = el('th', 'r', t.w + w); th.append(el('small', '', t.months[w] || ' ')); tr.append(th); }
+  for (let w = 53; w >= 1; w--) { const th = el('th', 'r', t.w + w); th.append(el('small', '', t.months[w] || ' ')); tr.append(th); }
 }
 
 function renderSeason(t) {
@@ -192,7 +203,7 @@ function renderSeason(t) {
   const st = $('stats'); st.replaceChildren(); weekHead(t, st, t.colMetric); st.setAttribute('aria-label', t.avg + ' / ' + t.up);
   const avg = el('tr'), up = el('tr');
   avg.append(el('td', 'stk', t.avg)); up.append(el('td', 'stk', t.up));
-  for (let w = 1; w <= 53; w++) {
+  for (let w = 53; w >= 1; w--) {
     const v = years.map((y) => S[y]['W' + w]).filter((x) => x != null);
     const a = v.length ? v.reduce((s, x) => s + x, 0) / v.length : null;
     const p = v.length ? Math.round(v.filter((x) => x > 0).length / v.length * 100) : null;
@@ -205,7 +216,47 @@ function renderSeason(t) {
   const tb = se.createTBody();
   years.forEach((y) => {
     const tr = tb.insertRow(); tr.append(el('td', 'stk', y));
-    for (let w = 1; w <= 53; w++) { const v = S[y]['W' + w]; const td = el('td', 'r', v == null ? '' : fmt.format(v)); td.style.background = heat(v, 5); tr.append(td); }
+    for (let w = 53; w >= 1; w--) { const v = S[y]['W' + w]; const td = el('td', 'r', v == null ? '' : fmt.format(v)); td.style.background = heat(v, 5); tr.append(td); }
+  });
+}
+
+function rtHNav(boxes, linked){
+  const mk = (txt, lbl) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'hnav-b'; b.textContent = txt; b.title = lbl; b.setAttribute('aria-label', lbl); return b; };
+  boxes.forEach((box, i) => {
+    if (box.dataset.hnav) return; box.dataset.hnav = '1';
+    const en = (document.documentElement.lang || '').startsWith('en');
+    const holder = document.createElement('div'); holder.className = 'hnav-hold';
+    const bar = document.createElement('div'); bar.className = 'hnav';
+    const H = mk('⇤', en ? 'To the start' : 'На початок');
+    const L = mk('◀', en ? 'Scroll left' : 'Прокрутити вліво');
+    const R = mk('▶', en ? 'Scroll right' : 'Прокрутити вправо');
+    const track = document.createElement('div'); track.className = 'hnav-track';
+    const inner = document.createElement('div'); inner.className = 'hnav-in'; track.append(inner);
+    bar.append(H, L, track, R);
+    const lk = linked && linked[i];
+    if (lk) { lk.before(holder); holder.append(bar, lk, box); } else { box.before(holder); holder.append(bar, box); }
+    const sticky = () => { let w = 0; const row = box.querySelector('tbody tr:not(.grp)') || box.querySelector('thead tr'); if (row) row.querySelectorAll('.stk').forEach((c) => { w += c.offsetWidth; }); return w; };
+    let tSet = -1, aSet = -1, bSet = -1;
+    const sync = () => {
+      inner.style.width = box.scrollWidth + 'px';
+      if (Math.abs(track.scrollLeft - box.scrollLeft) > 1) { tSet = box.scrollLeft; track.scrollLeft = tSet; }
+      const need = box.scrollWidth > box.clientWidth + 1;
+      bar.style.display = need ? '' : 'none';
+      H.disabled = L.disabled = box.scrollLeft <= 1;
+      R.disabled = box.scrollLeft + box.clientWidth >= box.scrollWidth - 1;
+    };
+    track.addEventListener('scroll', () => { if (Math.abs(track.scrollLeft - tSet) <= 1) return; tSet = -1; if (Math.abs(box.scrollLeft - track.scrollLeft) > 1) box.scrollLeft = track.scrollLeft; });
+    box.addEventListener('scroll', sync, {passive: true});
+    if (lk) {
+      box.addEventListener('scroll', () => { if (Math.abs(box.scrollLeft - bSet) <= 1) return; bSet = -1; if (Math.abs(lk.scrollLeft - box.scrollLeft) > 1) { aSet = box.scrollLeft; lk.scrollLeft = aSet; } }, {passive: true});
+      lk.addEventListener('scroll', () => { if (Math.abs(lk.scrollLeft - aSet) <= 1) return; aSet = -1; if (Math.abs(lk.scrollLeft - box.scrollLeft) > 1) { bSet = lk.scrollLeft; box.scrollLeft = bSet; } }, {passive: true});
+    }
+    const step = () => Math.max(120, (box.clientWidth - sticky()) * 0.8);
+    L.onclick = () => box.scrollBy({left: -step(), behavior: 'smooth'});
+    R.onclick = () => box.scrollBy({left: step(), behavior: 'smooth'});
+    H.onclick = () => box.scrollTo({left: 0, behavior: 'smooth'});
+    const ro = new ResizeObserver(sync); ro.observe(box); const t = box.querySelector('table'); if (t) ro.observe(t);
+    sync();
   });
 }
 
@@ -229,6 +280,7 @@ function render() {
   d.etfs.forEach((e) => pick.append(new Option(e.ticker + ' · ' + nm(e), e.ticker)));
   pick.value = PICK;
   renderSeason(t);
+  rtHNav([$('weekly').parentElement, $('season').parentElement], [null, $('stats').parentElement]);
 }
 
 function setLang(l) {
