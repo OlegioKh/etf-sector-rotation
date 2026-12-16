@@ -83,7 +83,20 @@ def load_from_yahoo() -> dict:
         # yfinance датує тижневу свічку понеділком; на всяк випадок вирівнюємо
         s.index = s.index - pd.to_timedelta(s.index.weekday, unit="D")
         prices[t] = s[~s.index.duplicated(keep="last")].sort_index()
-    return prices
+
+    # Денні ціни за останні дні: точна остання ціна і дата, навіть посеред тижня
+    daily = {}
+    dd = yf.download(tickers, period="15d", interval="1d", auto_adjust=True,
+                     progress=False, group_by="ticker", threads=True)
+    for t in tickers:
+        try:
+            c = dd[t]["Close"].dropna()
+        except KeyError:
+            continue
+        if len(c):
+            idx = pd.to_datetime(c.index).tz_localize(None).normalize()
+            daily[t] = (idx[-1], float(c.iloc[-1]))
+    return prices, daily
 
 
 def load_from_csv(path: str) -> dict:
@@ -92,15 +105,36 @@ def load_from_csv(path: str) -> dict:
     for t, g in df.groupby("ticker"):
         s = g.set_index("date")["adjclose"].astype(float).sort_index()
         prices[t] = s[~s.index.duplicated(keep="last")]
-    return prices
+    return prices, {}
 
 
 def r2(x: float):
     return None if x is None or (isinstance(x, float) and math.isnan(x)) else round(float(x), 2)
 
 
-def build(prices: dict) -> dict:
+def build(prices: dict, daily: dict) -> dict:
     today = datetime.now(timezone.utc)
+
+    # Підставляємо останню денну ціну в тиждень, до якого вона належить.
+    # Так поточний (ще не завершений) тиждень рахується від закриття минулої п'ятниці.
+    as_of = None
+    for t, (d, close) in daily.items():
+        s = prices.get(t)
+        if s is None or not len(s):
+            continue
+        monday = d - pd.Timedelta(days=d.weekday())
+        if monday >= s.index[-1]:
+            s = s.copy()
+            s.loc[monday] = close
+            prices[t] = s.sort_index()
+        as_of = d if as_of is None else max(as_of, d)
+    if as_of is None:
+        as_of = max(s.index[-1] for s in prices.values() if len(s)) + pd.Timedelta(days=4)
+
+    last_monday = max(s.index[-1] for s in prices.values() if len(s))
+    live_week = None
+    if as_of < last_monday + pd.Timedelta(days=4):   # п'ятниця ще не настала — тиждень триває
+        live_week = int(last_monday.isocalendar()[1])
     current_year = None
     for s in prices.values():
         if len(s):
@@ -130,7 +164,7 @@ def build(prices: dict) -> dict:
             "group": group,
             "name_en": name_en,
             "group_en": group_en,
-            "price": r2(s.iloc[-1]),
+            "price": r2(daily[t][1]) if t in daily else r2(s.iloc[-1]),
             "last_date": s.index[-1].strftime("%Y-%m-%d"),
             "last4": last4,
             "weeks": weeks_cur,
@@ -140,6 +174,8 @@ def build(prices: dict) -> dict:
     return {
         "updated": today.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "current_year": current_year,
+        "as_of": as_of.strftime("%Y-%m-%d"),
+        "live_week": live_week,
         "source": "Yahoo Finance",
         "etfs": rows,
         "season": season,
@@ -152,10 +188,10 @@ def main():
     args = ap.parse_args()
 
     print("Завантажую ціни…")
-    prices = load_from_csv(args.from_csv) if args.from_csv else load_from_yahoo()
+    prices, daily = load_from_csv(args.from_csv) if args.from_csv else load_from_yahoo()
     print(f"  отримано {len(prices)} ETF")
 
-    data = build(prices)
+    data = build(prices, daily)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Готово: {OUT} ({OUT.stat().st_size // 1024} КБ), оновлено {data['updated']}")
