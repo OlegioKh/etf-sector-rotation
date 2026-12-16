@@ -45,6 +45,9 @@ tr.grp td{background:var(--panel);color:var(--mut);font-weight:600}
 tr.grp td:first-child{position:sticky;left:0;z-index:2}
 tr.spy td{font-weight:600}
 .ft{table-layout:fixed;width:3224px}
+th.live{color:var(--acc)}
+td.live,th.live{box-shadow:inset 2px 0 0 var(--acc),inset -2px 0 0 var(--acc)}
+.livenote{color:var(--acc);font-weight:600}
 .ft col.c0{width:150px}.ft col.cw{width:58px}
 .bar{display:flex;gap:10px;align-items:center;margin:12px 0}
 select{font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px}
@@ -86,7 +89,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-si
 </div>
 
 <h2 class="sec"><span data-i18n="weeklyH">Тижнева зміна ціни</span>, <span id="year"></span></h2>
-<div class="legend"><i style="background:color-mix(in srgb,var(--bad) 60%,transparent)"></i><span data-i18n="down">падіння</span> <i style="background:color-mix(in srgb,var(--ok) 60%,transparent)"></i><span data-i18n="legend">зростання · насиченість = сила руху · найновіший тиждень зліва</span></div>
+<div class="legend"><i style="background:color-mix(in srgb,var(--bad) 60%,transparent)"></i><span data-i18n="down">падіння</span> <i style="background:color-mix(in srgb,var(--ok) 60%,transparent)"></i><span data-i18n="legend">зростання · насиченість = сила руху · найновіший тиждень зліва</span> <span class="livenote" id="livenote"></span></div>
 <div class="scroll"><table id="weekly"></table></div>
 
 <h2 class="sec" data-i18n="seasonH">Сезонність: тиждень до тижня з 2016 року</h2>
@@ -96,7 +99,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-si
 <div class="scroll" style="margin-top:10px"><table class="ft" id="season"></table></div>
 <p class="note" data-i18n="isoNote">Тижні за календарем ISO (з понеділка), підписи місяців приблизні. Деякі фонди молодші за 10 років (XLC — з 2018, IBIT — з 2024).</p>
 
-<footer data-i18n="footer">Дані: Yahoo Finance, тижневі ціни закриття з урахуванням дивідендів. Оновлюються автоматично щотижня через GitHub Actions і Python-скрипт. Не є інвестиційною порадою.</footer>
+<footer data-i18n="footer">Дані: Yahoo Finance, тижневі ціни закриття з урахуванням дивідендів. Оновлюються автоматично щодня після закриття біржі через GitHub Actions і Python-скрипт. Не є інвестиційною порадою.</footer>
 </div>
 
 <script>
@@ -114,10 +117,14 @@ const T = {
     seasonH: 'Сезонність: тиждень до тижня з 2016 року',
     seasonNote: 'Рядок «Середнє» — середня зміна тижня за всі роки. «Частка зростань» — у скількох відсотках років цей тиждень закрився в плюсі: 70% і більше може вказувати на сезонність, близько 50% — це шум.',
     isoNote: 'Тижні за календарем ISO (з понеділка), підписи місяців приблизні. Деякі фонди молодші за 10 років (XLC — з 2018, IBIT — з 2024).',
-    footer: 'Дані: Yahoo Finance, тижневі ціни закриття з урахуванням дивідендів. Оновлюються автоматично щотижня через GitHub Actions і Python-скрипт. Не є інвестиційною порадою.',
+    footer: 'Дані: Yahoo Finance, тижневі ціни закриття з урахуванням дивідендів. Оновлюються автоматично щодня після закриття біржі через GitHub Actions і Python-скрипт. Не є інвестиційною порадою.',
     colEtf: 'ETF', colSector: 'Сектор', colPrice: 'Ціна, $', colMetric: 'Показник', colYear: 'Рік',
     avg: 'Середнє, %', up: 'Частка зростань, %', w: 'Т',
     months: {1:'січ',5:'лют',9:'бер',14:'квіт',18:'трав',22:'черв',27:'лип',31:'серп',36:'вер',40:'жовт',44:'лист',49:'груд'},
+    topWlive: (d) => `Лідери поточного тижня (на ${d}), %`, botWlive: (d) => `Аутсайдери поточного тижня (на ${d}), %`,
+    liveNote: (w, d) => `· Т${w} ще триває: зміна від закриття минулої п'ятниці до ${d}`,
+    liveTip: 'Тиждень ще не завершився, у середнє не входить', liveSmall: (d) => 'на ' + d,
+    leadLive: (x) => `Поточний тиждень (Т${x.week}, станом на ${x.date}): S&P 500 ${x.spy}% від закриття минулої п'ятниці. Поки що найкраще — ${x.best}, найгірше — ${x.worst}. За 4 тижні лідирує ${x.b4}, відстає ${x.w4}.`,
     lead: (x) => `Останній тиждень (Т${x.week}) S&P 500 закрив із результатом ${x.spy}%. Найкраще — ${x.best}, найгірше — ${x.worst}. За 4 тижні лідирує ${x.b4}, відстає ${x.w4}.`,
     loadErr: 'Не вдалося завантажити дані (data/data.json).',
     locale: 'uk-UA', pickLabel: 'Оберіть ETF'
@@ -134,10 +141,14 @@ const T = {
     seasonH: 'Seasonality: week by week since 2016',
     seasonNote: '“Average” is the mean change of that week across all years. “Share of up weeks” is the percentage of years in which that week closed higher: 70% or more may point to seasonality, around 50% is noise.',
     isoNote: 'ISO calendar weeks (starting Monday); month labels are approximate. Some funds are younger than 10 years (XLC since 2018, IBIT since 2024).',
-    footer: 'Data: Yahoo Finance, weekly closing prices adjusted for dividends. Updated automatically every week with GitHub Actions and a Python script. Not investment advice.',
+    footer: 'Data: Yahoo Finance, weekly closing prices adjusted for dividends. Updated automatically every trading day after the close with GitHub Actions and a Python script. Not investment advice.',
     colEtf: 'ETF', colSector: 'Sector', colPrice: 'Price, $', colMetric: 'Metric', colYear: 'Year',
     avg: 'Average, %', up: 'Share of up weeks, %', w: 'W',
     months: {1:'Jan',5:'Feb',9:'Mar',14:'Apr',18:'May',22:'Jun',27:'Jul',31:'Aug',36:'Sep',40:'Oct',44:'Nov',49:'Dec'},
+    topWlive: (d) => `This week’s leaders (as of ${d}), %`, botWlive: (d) => `This week’s laggards (as of ${d}), %`,
+    liveNote: (w, d) => `· W${w} is still in progress: change from last Friday’s close to ${d}`,
+    liveTip: 'Week still in progress, not included in the average', liveSmall: (d) => 'as of ' + d,
+    leadLive: (x) => `This week (W${x.week}, as of ${x.date}): the S&P 500 is at ${x.spy}% from last Friday’s close. So far the best performer is ${x.best}, the worst is ${x.worst}. Over 4 weeks, ${x.b4} leads and ${x.w4} lags.`,
     lead: (x) => `Last week (W${x.week}) the S&P 500 finished at ${x.spy}%. The best performer was ${x.best}, the worst was ${x.worst}. Over 4 weeks, ${x.b4} leads and ${x.w4} lags.`,
     loadErr: 'Could not load data (data/data.json).',
     locale: 'en-US', pickLabel: 'Choose an ETF'
@@ -172,7 +183,11 @@ function renderTop(t, rows, lastWeek) {
   const best = by('lastW', 1), worst = by('lastW', -1), b4 = by('last4', 1), w4 = by('last4', -1);
   const spy = rows.find((r) => r.ticker === 'SPY');
   const lbl = (r, k) => `${nm(r)} (${r.ticker}, ${fmt.format(r[k])}%)`;
-  $('lead').textContent = t.lead({week: lastWeek, spy: fmt.format(spy.lastW), best: lbl(best, 'lastW'), worst: lbl(worst, 'lastW'), b4: lbl(b4, 'last4'), w4: lbl(w4, 'last4')});
+  const live = DATA.live_week === lastWeek; const asOf = ddmm(new Date((DATA.as_of || spy.last_date) + 'T00:00:00Z'), LANG);
+  const args = {week: lastWeek, date: asOf, spy: fmt.format(spy.lastW), best: lbl(best, 'lastW'), worst: lbl(worst, 'lastW'), b4: lbl(b4, 'last4'), w4: lbl(w4, 'last4')};
+  $('lead').textContent = live ? t.leadLive(args) : t.lead(args);
+  if (live) { document.querySelector('[data-i18n="topW"]').textContent = t.topWlive(asOf); document.querySelector('[data-i18n="botW"]').textContent = t.botWlive(asOf); }
+  $('livenote').textContent = live ? t.liveNote(lastWeek, asOf) : '';
 }
 
 function renderWeekly(t, d, lastWeek) {
@@ -180,31 +195,39 @@ function renderWeekly(t, d, lastWeek) {
   const weeks = []; for (let w = lastWeek; w >= 1; w--) weeks.push(w);
   const h = tbl.createTHead().insertRow();
   h.append(el('th', 'stk', t.colEtf), el('th', 'nm', t.colSector));
-  const pth = el('th', 'r px', t.colPrice); pth.append(el('small', '', ddmm(new Date(d.etfs[0].last_date + 'T00:00:00Z'), LANG))); h.append(pth);
-  weeks.forEach((w) => { const th = el('th', 'r', t.w + w); th.append(el('small', '', ddmm(mondayOfIsoWeek(d.current_year, w), LANG))); h.append(th); });
+  const asOfD = new Date((d.as_of || d.etfs[0].last_date) + 'T00:00:00Z');
+  const pth = el('th', 'r px', t.colPrice); pth.append(el('small', '', ddmm(asOfD, LANG))); h.append(pth);
+  weeks.forEach((w) => {
+    const live = d.live_week === w;
+    const th = el('th', live ? 'r live' : 'r', t.w + w + (live ? ' ●' : ''));
+    th.append(el('small', '', live ? t.liveSmall(ddmm(asOfD, LANG)) : ddmm(mondayOfIsoWeek(d.current_year, w), LANG)));
+    if (live) th.title = t.liveTip;
+    h.append(th);
+  });
   const tb = tbl.createTBody(); let g = null;
   d.etfs.forEach((e) => {
     if (gr(e) !== g) { g = gr(e); const tr = tb.insertRow(); tr.className = 'grp'; tr.insertCell().textContent = g; tr.insertCell().colSpan = weeks.length + 2; }
     const tr = tb.insertRow(); if (e.ticker === 'SPY') tr.className = 'spy';
     tr.append(el('td', 'stk', e.ticker), el('td', 'nm', nm(e)), el('td', 'r px', e.price == null ? '—' : fmtP.format(e.price)));
-    weeks.forEach((w) => { const v = e.weeks['W' + w]; const td = el('td', 'r', v == null ? '' : fmt.format(v)); td.style.background = heat(v, 5); tr.append(td); });
+    weeks.forEach((w) => { const v = e.weeks['W' + w]; const td = el('td', d.live_week === w ? 'r live' : 'r', v == null ? '' : fmt.format(v)); td.style.background = heat(v, 5); tr.append(td); });
   });
 }
 
 function weekHead(t, tbl, first) {
   const cg = el('colgroup'); cg.append(el('col', 'c0')); for (let w = 1; w <= 53; w++) cg.append(el('col', 'cw')); tbl.append(cg);
   const tr = tbl.createTHead().insertRow(); tr.append(el('th', 'stk', first));
-  for (let w = 53; w >= 1; w--) { const th = el('th', 'r', t.w + w); th.append(el('small', '', t.months[w] || ' ')); tr.append(th); }
+  for (let w = 53; w >= 1; w--) { const lv = DATA && DATA.live_week === w; const th = el('th', lv ? 'r live' : 'r', t.w + w + (lv ? ' ●' : '')); th.append(el('small', '', t.months[w] || '\u00a0')); if (lv) th.title = t.liveTip; tr.append(th); }
 }
 
 function renderSeason(t) {
   const S = DATA.season[PICK] || {};
+  const isLive = (y, w) => DATA.live_week === w && +y === DATA.current_year;
   const years = Object.keys(S).sort((a, b) => b - a);
   const st = $('stats'); st.replaceChildren(); weekHead(t, st, t.colMetric); st.setAttribute('aria-label', t.avg + ' / ' + t.up);
   const avg = el('tr'), up = el('tr');
   avg.append(el('td', 'stk', t.avg)); up.append(el('td', 'stk', t.up));
   for (let w = 53; w >= 1; w--) {
-    const v = years.map((y) => S[y]['W' + w]).filter((x) => x != null);
+    const v = years.filter((y) => !(isLive(y, w))).map((y) => S[y]['W' + w]).filter((x) => x != null);
     const a = v.length ? v.reduce((s, x) => s + x, 0) / v.length : null;
     const p = v.length ? Math.round(v.filter((x) => x > 0).length / v.length * 100) : null;
     const ta = el('td', 'r', a == null ? '' : fmt.format(a)); ta.style.background = heat(a, 2);
@@ -216,7 +239,7 @@ function renderSeason(t) {
   const tb = se.createTBody();
   years.forEach((y) => {
     const tr = tb.insertRow(); tr.append(el('td', 'stk', y));
-    for (let w = 53; w >= 1; w--) { const v = S[y]['W' + w]; const td = el('td', 'r', v == null ? '' : fmt.format(v)); td.style.background = heat(v, 5); tr.append(td); }
+    for (let w = 53; w >= 1; w--) { const v = S[y]['W' + w]; const lv = isLive(y, w); const td = el('td', lv ? 'r live' : 'r', v == null ? '' : fmt.format(v)); if (lv) td.title = t.liveTip; td.style.background = heat(v, 5); tr.append(td); }
   });
 }
 
