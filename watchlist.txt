@@ -1,0 +1,33 @@
+# On My Radar — список акцій, за якими я слідкую.
+#
+# Правила:
+#   • один тикер у рядку (як на Yahoo Finance: ACHR, 2498.HK, SAP.DE);
+#   • рядок, що починається з "##", — назва групи для всіх тикерів нижче;
+#   • після тикера можна через | написати свою назву: ACHR | Archer Aviation
+#     (якщо не написати, назва підтягнеться з Yahoo автоматично);
+#   • рядки з одним "#" — коментарі, їх скрипт пропускає.
+#
+# Після збереження файлу дані оновляться самі за 2–3 хвилини.
+
+## Бенчмарк
+SPY | S&P 500
+
+## Аеро й роботи
+ACHR | Archer Aviation
+JOBY | Joby Aviation
+SERV | Serve Robotics
+2498.HK | RoboSense
+
+## Фінтех і крипто
+CRCL | Circle
+FIGR | Figure Technology
+
+## Сировина й промисловість
+USAR | USA Rare Earth
+CRML | Critical Metals
+EAF | GrafTech
+GEOS | Geospace Technologies
+
+## Інше
+BNTX | BioNTech
+CPNG | Coupang
