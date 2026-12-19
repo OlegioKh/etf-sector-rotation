@@ -4,6 +4,8 @@
 Завантажує тижневі ціни 28 секторних ETF з Yahoo Finance (через yfinance),
 рахує тижневу зміну ціни і зберігає все в data/data.json, який читає index.html.
 
+Окремо будує панель «On My Radar» з акцій у файлі watchlist.txt → data/radar.json.
+
 Запуск:
     pip install -r requirements.txt
     python update_data.py
@@ -55,14 +57,63 @@ ETFS = [
     ("EEM", "Ринки, що розвиваються", "Міжнародні", "Emerging markets", "International"),
 ]
 
-OUT = Path(__file__).parent / "data" / "data.json"
+ROOT = Path(__file__).parent
+OUT = ROOT / "data" / "data.json"
+RADAR_OUT = ROOT / "data" / "radar.json"
+WATCHLIST = ROOT / "watchlist.txt"
+NAMES_CACHE = ROOT / "data" / "names.json"
 
 
-def load_from_yahoo() -> dict:
+def parse_watchlist(path: Path) -> list:
+    """Читає watchlist.txt: один тикер у рядку, '## Група' починає групу,
+    'ТИКЕР | Назва' задає свою назву, '#' — коментар."""
+    meta, seen, group = [], set(), "Мій список"
+    if not path.exists():
+        return meta
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("##"):
+            group = line.lstrip("#").strip() or group
+            continue
+        if line.startswith("#"):
+            continue
+        line = line.split("#")[0].strip()
+        tick, _, name = line.partition("|")
+        tick = tick.strip().upper().replace(" ", "")
+        if not tick or tick in seen:
+            continue
+        seen.add(tick)
+        meta.append([tick, name.strip(), group])
+    return meta
+
+
+def fill_names(meta: list) -> None:
+    """Підтягує назви компаній з Yahoo для тикерів без своєї назви (з кешем)."""
+    cache = {}
+    if NAMES_CACHE.exists():
+        cache = json.loads(NAMES_CACHE.read_text(encoding="utf-8"))
+    need = [m for m in meta if not m[1] and m[0] not in cache]
+    if need:
+        import yfinance as yf
+        for m in need:
+            try:
+                info = yf.Ticker(m[0]).info
+                cache[m[0]] = info.get("shortName") or info.get("longName") or m[0]
+            except Exception:
+                pass
+    for m in meta:
+        if not m[1]:
+            m[1] = cache.get(m[0], m[0])
+    NAMES_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    NAMES_CACHE.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def load_from_yahoo(tickers: list) -> dict:
     """Повертає {тикер: pd.Series скоригованих тижневих цін, індекс = понеділок тижня}."""
     import yfinance as yf
 
-    tickers = [e[0] for e in ETFS]
     df = yf.download(
         tickers,
         start=START,
@@ -112,7 +163,7 @@ def r2(x: float):
     return None if x is None or (isinstance(x, float) and math.isnan(x)) else round(float(x), 2)
 
 
-def build(prices: dict, daily: dict) -> dict:
+def build(prices: dict, daily: dict, meta=ETFS) -> dict:
     today = datetime.now(timezone.utc)
 
     # Підставляємо останню денну ціну в тиждень, до якого вона належить.
@@ -141,7 +192,7 @@ def build(prices: dict, daily: dict) -> dict:
             current_year = max(current_year or 0, s.index[-1].isocalendar()[0])
 
     rows, season = [], {}
-    for t, name, group, name_en, group_en in ETFS:
+    for t, name, group, name_en, group_en in meta:
         s = prices.get(t)
         if s is None or len(s) < 2:
             continue
@@ -179,6 +230,7 @@ def build(prices: dict, daily: dict) -> dict:
         "source": "Yahoo Finance",
         "etfs": rows,
         "season": season,
+        "missing": [m[0] for m in meta if m[0] not in season],
     }
 
 
@@ -187,14 +239,35 @@ def main():
     ap.add_argument("--from-csv", help="CSV з колонками ticker,date,adjclose замість завантаження з Yahoo")
     args = ap.parse_args()
 
-    print("Завантажую ціни…")
-    prices, daily = load_from_csv(args.from_csv) if args.from_csv else load_from_yahoo()
-    print(f"  отримано {len(prices)} ETF")
+    def save(path, data):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        print(f"Готово: {path} ({path.stat().st_size // 1024} КБ), рядків {len(data['etfs'])}")
 
-    data = build(prices, daily)
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"Готово: {OUT} ({OUT.stat().st_size // 1024} КБ), оновлено {data['updated']}")
+    print("Завантажую ціни ETF…")
+    tickers = [e[0] for e in ETFS]
+    prices, daily = load_from_csv(args.from_csv) if args.from_csv else load_from_yahoo(tickers)
+    print(f"  отримано {len(prices)} ETF")
+    save(OUT, build(prices, daily))
+
+    # Панель «On My Radar»
+    wl = parse_watchlist(WATCHLIST)
+    if not wl:
+        print("watchlist.txt порожній або відсутній — панель On My Radar пропускаю")
+        return
+    if args.from_csv:
+        for m in wl:
+            m[1] = m[1] or m[0]
+        rp, rd = prices, daily
+    else:
+        fill_names(wl)
+        print(f"Завантажую ціни {len(wl)} акцій зі списку…")
+        rp, rd = load_from_yahoo([m[0] for m in wl])
+    meta = [(t, n, g, n, g) for t, n, g in wl]
+    data = build(dict(rp), dict(rd), meta)
+    if data["missing"]:
+        print("  ! не знайдено на Yahoo:", ", ".join(data["missing"]))
+    save(RADAR_OUT, data)
 
 
 if __name__ == "__main__":
