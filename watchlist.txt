@@ -33,6 +33,7 @@ SLDP | Solid Power
 FAC | Factorial Energy
 SES | SES AI
 FLNC | Fluence Energy
+300750.SZ | CATL
  
 ## Атомна енергетика
 NNE | Nano Nuclear Energy
