@@ -4,7 +4,14 @@ on:
   schedule:
     - cron: "37 21 * * 1-5"  # пн–пт о 21:37 UTC, після закриття біржі США (23:37 за Києвом взимку)
     - cron: "17 6 * * 6"     # щосуботи о 06:17 UTC: фінальні дані за тиждень
+  push:
+    paths:
+      - watchlist.txt        # змінив список акцій — дані оновляться одразу
   workflow_dispatch:        # кнопка «Run workflow» для ручного запуску
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -29,6 +36,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/data.json
+          git add data/
           git diff --staged --quiet || git commit -m "Оновлення даних $(date -u +%Y-%m-%d)"
+          git pull --rebase origin ${{ github.ref_name }}
           git push
