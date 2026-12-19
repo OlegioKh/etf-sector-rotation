@@ -12,22 +12,35 @@
 ## Бенчмарк
 SPY | S&P 500
 
-## Аеро й роботи
-ACHR | Archer Aviation
-JOBY | Joby Aviation
-SERV | Serve Robotics
-2498.HK | RoboSense
-
-## Фінтех і крипто
-CRCL | Circle
-FIGR | Figure Technology
-
-## Сировина й промисловість
-USAR | USA Rare Earth
-CRML | Critical Metals
+## Сировина й метали
+FXPO.L | Ferrexpo (Лондон, ціна в пенсах)
 EAF | GrafTech
+NMG | Nouveau Monde Graphite
+USAR | USA Rare Earth
+ 
+## Нафтогаз і сервіси
 GEOS | Geospace Technologies
-
-## Інше
-BNTX | BioNTech
-CPNG | Coupang
+AESI | Atlas Energy Solutions
+ 
+## Сонце й водень
+ARRY | Array Technologies
+PLUG | Plug Power
+ACES | ALPS Clean Energy ETF
+ 
+## Батареї й накопичення енергії
+QS | QuantumScape
+SLDP | Solid Power
+FAC | Factorial Energy
+SES | SES AI
+FLNC | Fluence Energy
+ 
+## Атомна енергетика
+NNE | Nano Nuclear Energy
+ 
+## Аеротаксі
+JOBY | Joby Aviation
+ACHR | Archer Aviation
+ 
+## Зв'язок і кібербезпека
+NOK | Nokia
+LAES | SEALSQ
