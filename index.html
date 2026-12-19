@@ -48,6 +48,11 @@ tr.spy td{font-weight:600}
 th.live{color:var(--acc)}
 td.live,th.live{box-shadow:inset 2px 0 0 var(--acc),inset -2px 0 0 var(--acc)}
 .livenote{color:var(--acc);font-weight:600}
+.tabs{display:flex;gap:4px;margin:4px 0 22px;border-bottom:1px solid var(--line)}
+.tabs button{font:inherit;font-size:15px;font-weight:600;padding:10px 16px;min-height:44px;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;background:none;color:var(--mut);cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--acc)}
+.tabs button:hover{color:var(--ink)}
+.tabs button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .ft col.c0{width:150px}.ft col.cw{width:58px}
 .bar{display:flex;gap:10px;align-items:center;margin:12px 0}
 select{font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px}
@@ -79,6 +84,8 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-si
 </div>
 </div>
 
+<nav class="tabs" aria-label="Views"><button type="button" data-view="etf" data-i18n="tabEtf">Секторні ETF</button><button type="button" data-view="radar" data-i18n="tabRadar">On My Radar</button></nav>
+
 <p class="lead" id="lead">…</p>
 
 <div class="cards">
@@ -91,10 +98,11 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-si
 <h2 class="sec"><span data-i18n="weeklyH">Тижнева зміна ціни</span>, <span id="year"></span></h2>
 <div class="legend"><i style="background:color-mix(in srgb,var(--bad) 60%,transparent)"></i><span data-i18n="down">падіння</span> <i style="background:color-mix(in srgb,var(--ok) 60%,transparent)"></i><span data-i18n="legend">зростання · насиченість = сила руху · найновіший тиждень зліва</span> <span class="livenote" id="livenote"></span></div>
 <div class="scroll"><table id="weekly"></table></div>
+<p class="note" id="missing" hidden></p>
 
 <h2 class="sec" data-i18n="seasonH">Сезонність: тиждень до тижня з 2016 року</h2>
 <p class="note" style="margin-top:0" data-i18n="seasonNote">Рядок «Середнє» — середня зміна тижня за всі роки. «Частка зростань» — у скількох відсотках років цей тиждень закрився в плюсі: 70% і більше може вказувати на сезонність, близько 50% — це шум.</p>
-<div class="bar"><label for="pick"><b>ETF</b></label><select id="pick"></select></div>
+<div class="bar"><label for="pick"><b id="pickB">ETF</b></label><select id="pick"></select></div>
 <div class="scroll"><table class="ft" id="stats"></table></div>
 <div class="scroll" style="margin-top:10px"><table class="ft" id="season"></table></div>
 <p class="note" data-i18n="isoNote">Тижні за календарем ISO (з понеділка), підписи місяців приблизні. Деякі фонди молодші за 10 років (XLC — з 2018, IBIT — з 2024).</p>
@@ -124,9 +132,16 @@ const T = {
     topWlive: (d) => `Лідери поточного тижня (на ${d}), %`, botWlive: (d) => `Аутсайдери поточного тижня (на ${d}), %`,
     liveNote: (w, d) => `· Т${w} ще триває: зміна від закриття минулої п'ятниці до ${d}`,
     liveTip: 'Тиждень ще не завершився, у середнє не входить', liveSmall: (d) => 'на ' + d,
-    leadLive: (x) => `Поточний тиждень (Т${x.week}, станом на ${x.date}): S&P 500 ${x.spy}% від закриття минулої п'ятниці. Поки що найкраще — ${x.best}, найгірше — ${x.worst}. За 4 тижні лідирує ${x.b4}, відстає ${x.w4}.`,
-    lead: (x) => `Останній тиждень (Т${x.week}) S&P 500 закрив із результатом ${x.spy}%. Найкраще — ${x.best}, найгірше — ${x.worst}. За 4 тижні лідирує ${x.b4}, відстає ${x.w4}.`,
+    leadLive: (x) => `Поточний тиждень (Т${x.week}, станом на ${x.date}):${x.spy != null ? ` S&P 500 ${x.spy}% від закриття минулої п'ятниці.` : ''} Поки що найкраще — ${x.best}, найгірше — ${x.worst}. За 4 тижні лідирує ${x.b4}, відстає ${x.w4}.`,
+    lead: (x) => `Останній тиждень (Т${x.week})${x.spy != null ? `: S&P 500 закрив із результатом ${x.spy}%.` : ':'} Найкраще — ${x.best}, найгірше — ${x.worst}. За 4 тижні лідирує ${x.b4}, відстає ${x.w4}.`,
     loadErr: 'Не вдалося завантажити дані (data/data.json).',
+    tabEtf: 'Секторні ETF', tabRadar: 'On My Radar',
+    radar: {pageTitle: 'On My Radar — мій список акцій', title: 'On My Radar', subtitle: 'Тижнева динаміка акцій з мого списку спостереження і їхня сезонність',
+      isoNote: 'Тижні за календарем ISO (з понеділка), підписи місяців приблизні. Для компаній, що вийшли на біржу пізніше 2016 року, років менше. Ціни — з урахуванням дивідендів і спліт.',
+      footer: 'Дані: Yahoo Finance. Список тикерів — у файлі watchlist.txt у репозиторії. Оновлюється щодня після закриття біржі. Не є інвестиційною порадою.',
+      colEtf: 'Тікер', colSector: 'Компанія', colPrice: 'Ціна', pickLabel: 'Оберіть акцію', pickB: 'Акція',
+      loadErr: 'Даних On My Radar ще немає. Додай тикери у файл watchlist.txt — дані з’являться за 2–3 хвилини.'},
+    missing: (l) => 'Не знайдено на Yahoo Finance: ' + l + '. Перевір написання тикера у watchlist.txt.',
     locale: 'uk-UA', pickLabel: 'Оберіть ETF'
   },
   en: {
@@ -148,9 +163,16 @@ const T = {
     topWlive: (d) => `This week’s leaders (as of ${d}), %`, botWlive: (d) => `This week’s laggards (as of ${d}), %`,
     liveNote: (w, d) => `· W${w} is still in progress: change from last Friday’s close to ${d}`,
     liveTip: 'Week still in progress, not included in the average', liveSmall: (d) => 'as of ' + d,
-    leadLive: (x) => `This week (W${x.week}, as of ${x.date}): the S&P 500 is at ${x.spy}% from last Friday’s close. So far the best performer is ${x.best}, the worst is ${x.worst}. Over 4 weeks, ${x.b4} leads and ${x.w4} lags.`,
-    lead: (x) => `Last week (W${x.week}) the S&P 500 finished at ${x.spy}%. The best performer was ${x.best}, the worst was ${x.worst}. Over 4 weeks, ${x.b4} leads and ${x.w4} lags.`,
+    leadLive: (x) => `This week (W${x.week}, as of ${x.date}):${x.spy != null ? ` the S&P 500 is at ${x.spy}% from last Friday’s close.` : ''} So far the best performer is ${x.best}, the worst is ${x.worst}. Over 4 weeks, ${x.b4} leads and ${x.w4} lags.`,
+    lead: (x) => `Last week (W${x.week})${x.spy != null ? `: the S&P 500 finished at ${x.spy}%.` : ':'} The best performer was ${x.best}, the worst was ${x.worst}. Over 4 weeks, ${x.b4} leads and ${x.w4} lags.`,
     loadErr: 'Could not load data (data/data.json).',
+    tabEtf: 'Sector ETFs', tabRadar: 'On My Radar',
+    radar: {pageTitle: 'On My Radar — my watchlist', title: 'On My Radar', subtitle: 'Weekly performance and seasonality of the stocks on my watchlist',
+      isoNote: 'ISO calendar weeks (starting Monday); month labels are approximate. Companies listed after 2016 have fewer years. Prices are adjusted for dividends and splits.',
+      footer: 'Data: Yahoo Finance. The ticker list lives in watchlist.txt in the repository. Updated every trading day after the close. Not investment advice.',
+      colEtf: 'Ticker', colSector: 'Company', colPrice: 'Price', pickLabel: 'Choose a stock', pickB: 'Stock',
+      loadErr: 'No On My Radar data yet. Add tickers to watchlist.txt and the data will appear in 2–3 minutes.'},
+    missing: (l) => 'Not found on Yahoo Finance: ' + l + '. Check the ticker spelling in watchlist.txt.',
     locale: 'en-US', pickLabel: 'Choose an ETF'
   }
 };
@@ -164,7 +186,9 @@ const ddmm = (d, lang) => lang === 'en'
   ? String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + String(d.getUTCDate()).padStart(2, '0')
   : String(d.getUTCDate()).padStart(2, '0') + '.' + String(d.getUTCMonth() + 1).padStart(2, '0');
 
-let DATA = null, LANG = 'uk', PICK = 'SPY';
+let DATA = null, LANG = 'uk', PICK = 'SPY', VIEW = 'etf';
+const CACHE = {};
+const FILES = {etf: 'data/data.json', radar: 'data/radar.json'};
 let fmt, fmtP;
 const nm = (e) => LANG === 'en' ? e.name_en : e.name;
 const gr = (e) => LANG === 'en' ? e.group_en : e.group;
@@ -179,12 +203,13 @@ function list(id, rows, key, dir) {
 function renderTop(t, rows, lastWeek) {
   list('topW', rows, 'lastW', 1); list('botW', rows, 'lastW', -1);
   list('top4', rows, 'last4', 1); list('bot4', rows, 'last4', -1);
-  const by = (k, d) => [...rows].sort((a, b) => d * (b[k] - a[k]))[0];
+  const pool = rows.filter((r) => r.ticker !== 'SPY' && r.lastW != null);
+  const by = (k, d) => pool.filter((r) => r[k] != null).sort((a, b) => d * (b[k] - a[k]))[0];
   const best = by('lastW', 1), worst = by('lastW', -1), b4 = by('last4', 1), w4 = by('last4', -1);
   const spy = rows.find((r) => r.ticker === 'SPY');
   const lbl = (r, k) => `${nm(r)} (${r.ticker}, ${fmt.format(r[k])}%)`;
-  const live = DATA.live_week === lastWeek; const asOf = ddmm(new Date((DATA.as_of || spy.last_date) + 'T00:00:00Z'), LANG);
-  const args = {week: lastWeek, date: asOf, spy: fmt.format(spy.lastW), best: lbl(best, 'lastW'), worst: lbl(worst, 'lastW'), b4: lbl(b4, 'last4'), w4: lbl(w4, 'last4')};
+  const live = DATA.live_week === lastWeek; const asOf = ddmm(new Date((DATA.as_of || rows[0].last_date) + 'T00:00:00Z'), LANG);
+  const args = {week: lastWeek, date: asOf, spy: spy && spy.lastW != null ? fmt.format(spy.lastW) : null, best: lbl(best, 'lastW'), worst: lbl(worst, 'lastW'), b4: lbl(b4, 'last4'), w4: lbl(w4, 'last4')};
   $('lead').textContent = live ? t.leadLive(args) : t.lead(args);
   if (live) { document.querySelector('[data-i18n="topW"]').textContent = t.topWlive(asOf); document.querySelector('[data-i18n="botW"]').textContent = t.botWlive(asOf); }
   $('livenote').textContent = live ? t.liveNote(lastWeek, asOf) : '';
@@ -289,20 +314,37 @@ function render() {
   document.title = t.pageTitle;
   document.querySelectorAll('[data-i18n]').forEach((n) => { const v = t[n.dataset.i18n]; if (typeof v === 'string') n.textContent = v; });
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === LANG)));
+  document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === VIEW)));
+  if (VIEW === 'radar') {
+    const r = t.radar;
+    document.title = r.pageTitle;
+    document.querySelector('[data-i18n="title"]').textContent = r.title;
+    document.querySelector('[data-i18n="subtitle"]').textContent = r.subtitle;
+    document.querySelector('[data-i18n="isoNote"]').textContent = r.isoNote;
+    document.querySelector('[data-i18n="footer"]').textContent = r.footer;
+  }
+  const vt = VIEW === 'radar' ? {...t, ...t.radar} : t;
+  $('pickB').textContent = VIEW === 'radar' ? t.radar.pickB : 'ETF';
   fmt = new Intl.NumberFormat(t.locale, {minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero'});
   fmtP = new Intl.NumberFormat(t.locale, {minimumFractionDigits: 2, maximumFractionDigits: 2});
-  if (!DATA) return;
+  const c = CACHE[VIEW];
+  DATA = c && typeof c === 'object' ? c : null;
+  const hide = !DATA;
+  document.querySelectorAll('.cards, h2.sec, .legend, .scroll, .bar, #missing, .note').forEach((n) => { n.style.display = hide ? 'none' : ''; });
+  if (!DATA) { $('lead').textContent = c === 'error' ? (VIEW === 'radar' ? t.radar.loadErr : t.loadErr) : '…'; $('updated').textContent = '—'; document.querySelectorAll('.hnav').forEach((b) => { b.style.display = 'none'; }); return; }
   const d = DATA;
+  const miss = d.missing || []; $('missing').hidden = !miss.length; $('missing').textContent = miss.length ? t.missing(miss.join(', ')) : '';
   $('updated').textContent = new Date(d.updated).toLocaleDateString(t.locale, {day: 'numeric', month: 'long', year: 'numeric'});
   $('year').textContent = t.year(d.current_year);
   const rows = d.etfs.map((e) => { const last = Math.max(...Object.keys(e.weeks).map((k) => +k.slice(1))); return {...e, lastW: e.weeks['W' + last], lastKey: last}; });
   const lastWeek = Math.max(...rows.map((r) => r.lastKey));
-  renderTop(t, rows, lastWeek);
-  renderWeekly(t, d, lastWeek);
-  const pick = $('pick'); pick.replaceChildren(); pick.setAttribute('aria-label', t.pickLabel);
+  renderTop(vt, rows, lastWeek);
+  renderWeekly(vt, d, lastWeek);
+  const pick = $('pick'); pick.replaceChildren(); pick.setAttribute('aria-label', vt.pickLabel);
   d.etfs.forEach((e) => pick.append(new Option(e.ticker + ' · ' + nm(e), e.ticker)));
+  if (!d.season[PICK]) PICK = (d.etfs.find((e) => e.ticker !== 'SPY') || d.etfs[0]).ticker;
   pick.value = PICK;
-  renderSeason(t);
+  renderSeason(vt);
   rtHNav([$('weekly').parentElement, $('season').parentElement], [null, $('stats').parentElement]);
 }
 
@@ -319,10 +361,21 @@ LANG = T[q] ? q : (T[saved] ? saved : ((navigator.language || '').startsWith('uk
 
 document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
 $('pick').addEventListener('change', (e) => { PICK = e.target.value; renderSeason(T[LANG]); });
-render();
-
-fetch('data/data.json', {cache: 'no-cache'}).then((r) => r.json()).then((d) => { DATA = d; render(); })
-  .catch(() => { $('lead').textContent = T[LANG].loadErr; });
+function load(v) {
+  if (CACHE[v] && CACHE[v] !== 'error') { render(); return; }
+  CACHE[v] = 'loading'; render();
+  fetch(FILES[v], {cache: 'no-cache'}).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((d) => { CACHE[v] = d; if (VIEW === v) render(); })
+    .catch(() => { CACHE[v] = 'error'; if (VIEW === v) render(); });
+}
+function setView(v) {
+  VIEW = v === 'radar' ? 'radar' : 'etf';
+  PICK = VIEW === 'etf' ? 'SPY' : '';
+  const u = new URL(location.href); if (VIEW === 'radar') u.searchParams.set('view', 'radar'); else u.searchParams.delete('view'); history.replaceState(null, '', u);
+  load(VIEW);
+}
+document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+setView(new URLSearchParams(location.search).get('view'));
 }
 </script>
 </body>
