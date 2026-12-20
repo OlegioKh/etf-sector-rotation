@@ -17,16 +17,19 @@ FXPO.L | Ferrexpo (Лондон, ціна в пенсах)
 EAF | GrafTech
 NMG | Nouveau Monde Graphite
 USAR | USA Rare Earth
- 
+SETM | Sprott Energy Transition Materials ETF
+COPX | Global X Copper Miners ETF
+
 ## Нафтогаз і сервіси
 GEOS | Geospace Technologies
 AESI | Atlas Energy Solutions
- 
+
 ## Сонце й водень
 ARRY | Array Technologies
 PLUG | Plug Power
 ACES | ALPS Clean Energy ETF
- 
+ENPH | Enphase Energy
+
 ## Батареї й накопичення енергії
 QS | QuantumScape
 SLDP | Solid Power
@@ -34,14 +37,20 @@ FAC | Factorial Energy
 SES | SES AI
 FLNC | Fluence Energy
 300750.SZ | CATL
- 
+373220.KS | LG Energy Solution
+NRGV | Energy Vault Holdings
+
 ## Атомна енергетика
 NNE | Nano Nuclear Energy
- 
+
 ## Аеротаксі
 JOBY | Joby Aviation
 ACHR | Archer Aviation
- 
+
+## Робототехніка та компоненти
+9880.HK | UBTECH Robotics Corp Ltd
+2050.HK | Zhejiang Sanhua Intelligent Controls
+
 ## Зв'язок і кібербезпека
 NOK | Nokia
 LAES | SEALSQ
