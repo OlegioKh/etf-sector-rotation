@@ -9,6 +9,8 @@ USAR | USA Rare Earth
 SETM | Sprott Energy Transition Materials ETF
 COPX | Global X Copper Miners ETF
 CRML | Critical Metals Corp
+
+## Логістика та ланцюги постачання
 2618.HK | JD Logistics
 
 ## Нафтогаз і сервіси
