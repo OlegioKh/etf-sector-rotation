@@ -1,14 +1,3 @@
-# On My Radar — список акцій, за якими я слідкую.
-#
-# Правила:
-#   • один тикер у рядку (як на Yahoo Finance: ACHR, 2498.HK, SAP.DE);
-#   • рядок, що починається з "##", — назва групи для всіх тикерів нижче;
-#   • після тикера можна через | написати свою назву: ACHR | Archer Aviation
-#     (якщо не написати, назва підтягнеться з Yahoo автоматично);
-#   • рядки з одним "#" — коментарі, їх скрипт пропускає.
-#
-# Після збереження файлу дані оновляться самі за 2–3 хвилини.
-
 ## Бенчмарк
 SPY | S&P 500
 
@@ -19,6 +8,8 @@ NMG | Nouveau Monde Graphite
 USAR | USA Rare Earth
 SETM | Sprott Energy Transition Materials ETF
 COPX | Global X Copper Miners ETF
+CRML | Critical Metals Corp
+2618.HK | JD Logistics
 
 ## Нафтогаз і сервіси
 GEOS | Geospace Technologies
@@ -47,10 +38,25 @@ NNE | Nano Nuclear Energy
 JOBY | Joby Aviation
 ACHR | Archer Aviation
 
+## Космос і супутниковий зв'язок
+ASTS | AST SpaceMobile
+RDW | Redwire Corporation
+
 ## Робототехніка та компоненти
 9880.HK | UBTECH Robotics Corp Ltd
 2050.HK | Zhejiang Sanhua Intelligent Controls
+RR | Richtech Robotics
+002326.SZ | Yongtai Technology
+
+## Квантові обчислення
+RGTI | Rigetti Computing
+
+## Фотоніка та оптичні технології
+LWLG | Lightwave Logic
 
 ## Зв'язок і кібербезпека
 NOK | Nokia
 LAES | SEALSQ
+
+## Біотехнології та медицина
+NB | NioCorp Developments
